@@ -1,23 +1,26 @@
 import requests, re, html as H
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"
 s = requests.Session(); s.headers.update({"User-Agent": UA})
-r = s.get("https://cuigames.itch.io/", timeout=60)
-links = sorted(set(re.findall(r'href="(https://cuigames\.itch\.io/[^"#?]+)"', r.text)))
-print("PROFILE", r.status_code, len(links))
-for l in links:
-    print("LINK", l)
-cands = [l for l in links if any(k in l.lower() for k in ["m29", "magnum", "revolver", "p50", "m5k", "victory", "l49", "fps-arms"])]
-for u in cands[:10]:
+def cells(url):
+    r = s.get(url, timeout=60); t = r.text
+    out = []
+    for m in re.finditer(r'<div[^>]*class="[^"]*game_cell[^"]*"[\s\S]*?(?=<div[^>]*class="[^"]*game_cell|$)', t):
+        b = m.group(0)
+        a = re.search(r'href="(https://[a-z0-9-]+\.itch\.io/[^"#?]+)"', b)
+        ti = re.search(r'class="title[^"]*"[^>]*>([^<]+)', b)
+        if a and ti:
+            out.append((a.group(1), H.unescape(ti.group(1)).strip(), ('free' if '$' not in b[:1500] else 'paid?')))
+    return r.status_code, out
+for url in ["https://itch.io/game-assets/free/tag-first-person", "https://itch.io/search?q=fps+arms", "https://itch.io/search?q=free+animated+fps+arms", "https://itch.io/search?q=free+weapon+with+arms+godot"]:
     try:
-        rr = s.get(u, timeout=60); t = rr.text
-        title = re.search(r'<title>(.*?)</title>', t, re.S)
-        price = re.findall(r'\$\d+(?:\.\d+)?', t)[:4]
-        m = re.search(r'<meta name="description" content="([^"]*)"', t)
-        low = t.lower()
-        print("PAGE", u, rr.status_code, title.group(1).strip()[:80] if title else "", "price", price, "armsWords", low.count("arms"), low.count("hands"), low.count("rigged"))
-        if m: print("  DESC", H.unescape(m.group(1))[:350])
-        # 查是否免费下载（Download Now / $0）
-        print("  freeWords", ('download now' in low), ('name="csrf_token"' in t), re.findall(r'data-upload_id="(\d+)"', t)[:5])
+        st, cs = cells(url)
+        seen = set(); res = []
+        for u, ti, pr in cs:
+            if u in seen: continue
+            seen.add(u); res.append((u, ti))
+        print("SEARCH", url, st, len(res))
+        for u, ti in res[:24]:
+            print("  ", ti[:46], "|", u.replace("https://", ""))
     except Exception as e:
-        print("ERR", u, e)
-print("PROBE_DONE")
+        print("ERR", url, e)
+print("DONE2")
