@@ -2,7 +2,7 @@ import requests, re, sys, os
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"
 s = requests.Session(); s.headers.update({"User-Agent": UA})
 def log(*a): print(*a, flush=True)
-base = "https://bitkiln.itch.io/psx-sea-horror-fps-kit-free-sampler"
+base = "https://gmingassets.itch.io/psx-horror-fps-arms-weapons-free-sample"
 r = s.get(base, timeout=60); html0 = r.text; log("page", r.status_code, len(html0))
 csrf = re.search(r'name="csrf_token" value="([^"]+)"', html0).group(1)
 xhr = {"X-Requested-With": "XMLHttpRequest", "Referer": base}
