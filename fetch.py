@@ -9,10 +9,17 @@ csrf = m.group(1)
 r = s.post(base + "/download_url", data={"csrf_token": csrf}, headers={"Referer": base, "X-Requested-With": "XMLHttpRequest"}, timeout=60)
 dl = r.json()["url"]
 r = s.get(dl, timeout=60); html = r.text
-for mt in re.finditer(r'upload_id', html):
-    log('CTX', html[max(0,mt.start()-260):mt.start()+120].replace('\n',' '))
-    log('---')
-for mt in re.finditer(r'"key"|key=|download_key|/file/', html):
-    log('M', html[max(0,mt.start()-120):mt.start()+160].replace('\n',' '))
-    log('---')
-log('TAILSTART'); log(html[-2500:])
+srcs = re.findall(r'<script[^>]+src="([^"]+)"', html)
+log("SRCS", srcs)
+for src in srcs:
+    if src.startswith('//'): src = 'https:' + src
+    if not src.startswith('http'): continue
+    try:
+        js = s.get(src, timeout=60).text
+    except Exception as e:
+        log('js err', src, e); continue
+    for kw in ['game_download', '/file/']:
+        for mt in list(re.finditer(re.escape(kw), js))[:4]:
+            log('JS['+src.split('/')[-1][:24]+']', js[max(0,mt.start()-260):mt.start()+260].replace('\n',' '))
+            log('---')
+sys.exit(0)
