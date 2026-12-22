@@ -1,24 +1,33 @@
-import requests, re, html as H
+import requests, re, sys, os
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"
 s = requests.Session(); s.headers.update({"User-Agent": UA})
-urls = [
- "https://bitkiln.itch.io/psx-horror-fps-kit-free-sampler",
- "https://gmingassets.itch.io/psx-horror-fps-arms-weapons-free-sample",
- "https://eh98.itch.io/low-poly-weapons-free-sample",
- "https://coppercube-651.itch.io/fps-hands-weopon-animation-project",
- "https://wladekesz.itch.io/free-fps-starter-pack-for-shooters-godot-48-beta-5",
- "https://fanix3d.itch.io/psx-fps-arms-free-hands-flashlight",
-]
-for u in urls:
+def log(*a): print(*a, flush=True)
+base = "https://bitkiln.itch.io/psx-horror-fps-kit-free-sampler"
+r = s.get(base, timeout=60); html0 = r.text; log("page", r.status_code, len(html0))
+csrf = re.search(r'name="csrf_token" value="([^"]+)"', html0).group(1)
+xhr = {"X-Requested-With": "XMLHttpRequest", "Referer": base}
+r = s.post(base + "/download_url", data={"csrf_token": csrf}, headers=xhr, timeout=60)
+log("dl_url_resp", r.status_code, r.text[:200])
+dl = r.json()["url"]
+r = s.get(dl, timeout=60); html = r.text; log("dl page", r.status_code, len(html))
+ids = re.findall(r'data-upload_id="(\d+)"', html)
+names = re.findall(r'title="([^"]+\.(?:zip|rar|7z))"', html)
+log("ids", ids, "names", names)
+for i, uid in enumerate(ids):
+    nm = names[i] if i < len(names) else ""
+    params = {"source": "game_download", "after_download_lightbox": "1", "as_props": "1"}
+    rf = s.post(f"{base}/file/{uid}", params=params, data={"csrf_token": csrf}, headers={**xhr, "Referer": dl}, timeout=60)
+    log("file", uid, nm, rf.status_code, rf.text[:160])
     try:
-        r = s.get(u, timeout=60); t = r.text; low = t.lower()
-        m = re.search(r'<meta name="description" content="([^"]*)"', t)
-        price = re.findall(r'\$\d+(?:\.\d+)?', t)[:3]
-        print("URL", u.split(".itch.io/")[0].split("//")[1], u.split(".itch.io/")[1], "st", r.status_code, "$", price)
-        print("  DESC", H.unescape(m.group(1))[:330] if m else "")
-        for k in ["commercial", "rigged", "glb", "fbx", "godot", "download now", "reload", "pistol", "rifle", "shotgun", "lead pipe"]:
-            print("   ", k, low.count(k), end="")
-        print()
-    except Exception as e:
-        print("ERR", u, e)
-print("DONE4")
+        furl = rf.json()["url"]
+    except Exception:
+        continue
+    with s.get(furl, stream=True, timeout=300) as rr:
+        rr.raise_for_status(); n = 0
+        with open("pack.zip", "wb") as f:
+            for ch in rr.iter_content(1 << 20):
+                f.write(ch); n += len(ch)
+    log("downloaded bytes", n)
+    if n > 1000 and open("pack.zip", "rb").read(2) == b"PK":
+        log("DONE", os.path.getsize("pack.zip")); sys.exit(0)
+log("FAILED")
