@@ -1,11 +1,24 @@
 import requests, re, sys, json, time, os
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"
 s = requests.Session(); s.headers.update({"User-Agent": UA})
-base = "https://liminalprops.itch.io/tt33"
 def log(*a): print(*a, flush=True)
-r = s.get(base, timeout=60); log("GET page", r.status_code, len(r.text))
-m = re.search(r'csrf_token["\']?\s*[:=]\s*["\']([^"\']+)', r.text)
-log("csrf found", bool(m))
+r = s.get("https://liminalprops.itch.io/", timeout=60)
+log("profile", r.status_code, len(r.text))
+hrefs = sorted(set(re.findall(r'href="(https://liminalprops\.itch\.io/[^"#?]+)"', r.text)))
+log("HREFS", hrefs)
+cands = [h for h in hrefs if re.search(r'tt|pistol|33', h, re.I)]
+log("CANDS", cands)
+base = None
+for c in cands:
+    rr = s.get(c, timeout=60)
+    log("try", c, rr.status_code, len(rr.text))
+    if rr.status_code == 200 and "csrf_token" in rr.text:
+        base = c; break
+if base is None:
+    log("NO PAGE"); sys.exit(0)
+log("BASE", base)
+r = s.get(base, timeout=60); html0 = r.text
+m = re.search(r'csrf_token["\']?\s*[:=]\s*["\']([^"\']+)', html0)
 csrf = m.group(1)
 r = s.post(base + "/download_url", data={"csrf_token": csrf}, headers={"Referer": base, "X-Requested-With": "XMLHttpRequest"}, timeout=60)
 log("download_url", r.status_code, r.text[:300])
@@ -17,12 +30,12 @@ log("upload ids", ids)
 key = dl.rstrip('/').split('/')[-1]
 names = re.findall(r'title="([^"]+\.zip)"', html)
 log("names", names)
-cands = []
+cands2 = []
 for i, uid in enumerate(ids):
     nm = names[i] if i < len(names) else ""
-    cands.append((uid, nm))
-log("cands", cands)
-order = sorted(cands, key=lambda t: (0 if ("TT33" in t[1] or "Free" in t[1]) else 1))
+    cands2.append((uid, nm))
+log("cands", cands2)
+order = sorted(cands2, key=lambda t: (0 if ("TT33" in t[1] or "Free" in t[1]) else 1))
 for uid, nm in order:
     rf = s.post(f"{base}/file/{uid}?source=game_download&key={key}", data={"csrf_token": csrf}, headers={"Referer": dl}, timeout=60)
     log("file", uid, nm, rf.status_code, rf.text[:200])

@@ -14,13 +14,14 @@ jobs:
         run: |
           python3 -m pip install --quiet requests
           python3 fetch.py > out.log 2>&1 || true
-          tail -c 3000 out.log > status.txt
+          tail -c 3500 out.log > status.txt
           ls -la
           FILES="status.txt"
           if [ -f pack.zip ]; then
             openssl enc -aes-256-cbc -salt -pbkdf2 -pass pass:roguev15 -in pack.zip -out pack.zip.enc
             FILES="pack.zip.enc status.txt"
           fi
-          gh release create v1 $FILES -R ${{ github.repository }} -t relay -n relay || true
+          gh release view v1 -R ${{ github.repository }} >/dev/null 2>&1 || gh release create v1 -R ${{ github.repository }} -t relay -n relay
+          gh release upload v1 $FILES -R ${{ github.repository }} --clobber
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
