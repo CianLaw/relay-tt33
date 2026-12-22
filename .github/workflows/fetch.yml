@@ -1,0 +1,26 @@
+name: fetch
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch asset
+        run: |
+          python3 -m pip install --quiet requests
+          python3 fetch.py > out.log 2>&1 || true
+          tail -c 3000 out.log > status.txt
+          ls -la
+          FILES="status.txt"
+          if [ -f pack.zip ]; then
+            openssl enc -aes-256-cbc -salt -pbkdf2 -pass pass:roguev15 -in pack.zip -out pack.zip.enc
+            FILES="pack.zip.enc status.txt"
+          fi
+          gh release create v1 $FILES -R ${{ github.repository }} -t relay -n relay || true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
